@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#101413">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Deal</title>
+<style>
+  :root{--felt:#101413;--ink:#f3f6f4;--dim:#8d9793;--line:#29322e;--btn:#1b2320;--go:#2f7d5c}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{background:var(--felt);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;
+       overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+         gap:5vh;padding:calc(5vh + env(safe-area-inset-top)) 6vw calc(5vh + env(safe-area-inset-bottom))}
+  #card{position:relative;width:min(60vw,30vh);aspect-ratio:5/7;background:#fbfbf7;border-radius:16px;
+        box-shadow:0 20px 44px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;
+        justify-content:center;color:#14181a;transition:transform .12s}
+  .idx{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:.95;
+       font-size:min(6.5vw,4.4vh);font-weight:700;letter-spacing:-.03em}
+  .idx.tl{top:4.5%;left:6%}
+  .idx.br{bottom:4.5%;right:6%;transform:rotate(180deg)}
+  .idx small{font-size:.85em;font-weight:400}
+  #card.red{color:#bd1f2a}
+  #card:active{transform:scale(.97)}
+  #rank{font-size:min(17vw,12vh);font-weight:700;line-height:1;letter-spacing:-.02em}
+  #rank.ten{font-size:min(13vw,9vh)}
+  #suit{font-size:min(13vw,9vh);line-height:.95}
+  #num{font-size:min(15vw,11vh);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+  .btns{display:flex;gap:14px;width:100%;max-width:520px}
+  button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:14px;
+         padding:18px 10px;font-weight:600}
+  .btns button{flex:1;font-size:17px}
+  button:active{background:#243029}
+  button:disabled{opacity:.4}
+  #corner{position:fixed;top:0;left:0;width:64px;height:64px;z-index:5}
+  /* console */
+  #console{position:fixed;inset:0;z-index:20;background:#0b0f0d;overflow-y:auto;
+           -webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+  #console[hidden]{display:none}
+  .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .hd b{font-size:19px;letter-spacing:.01em}
+  .hd .sp{flex:1}
+  .bid{font:12px ui-monospace,monospace;color:var(--dim)}
+  #cDone{padding:11px 18px;background:var(--go);border-color:transparent}
+  .sec{border-top:1px solid var(--line);padding:14px 0}
+  .sec h3{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--dim);text-transform:uppercase}
+  label.f{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;font-size:15px}
+  select,input[type=number],input[type=text]{font:inherit;color:var(--ink);background:#161d1a;border:1px solid var(--line);
+          border-radius:10px;padding:10px 12px;min-width:0}
+  input[type=number]{width:88px;text-align:right}
+  input[type=text]{width:96px;text-align:center;text-transform:uppercase;letter-spacing:.06em}
+  select{max-width:58vw}
+  textarea{width:100%;height:120px;font:13px/1.5 ui-monospace,monospace;color:var(--ink);background:#161d1a;
+           border:1px solid var(--line);border-radius:10px;padding:10px;text-transform:uppercase}
+  .row{display:flex;gap:8px;align-items:center;margin:8px 0}
+  .row > *{flex:0 0 auto}
+  .row button{padding:11px 14px;font-size:15px}
+  .note{font-size:13px;color:var(--dim);margin:7px 0;line-height:1.4}
+  .note.warn{color:#e8b24a}
+  .note.bad{color:#ef7a72}
+  .note.ok{color:#6fd39b}
+  #grid{display:grid;grid-template-columns:20px repeat(13,1fr);gap:3px;margin:8px 0;align-items:center}
+  #grid button{padding:0;height:36px;font-size:12px;border-radius:5px;font-weight:600}
+  #grid button.red{color:#e06a63}
+  #grid .glab{font-size:14px;text-align:center;color:var(--dim)}
+  #grid .glab.red{color:#e06a63}
+  #live{font:14px/1.6 ui-monospace,monospace;background:#131a17;border:1px solid var(--line);border-radius:12px;padding:12px}
+  #live b{color:#8fd6b0}
+  #live .big{display:block;font-size:16px;color:#fff}
+  #testOut{font:12px/1.5 ui-monospace,monospace;color:var(--dim);white-space:pre-wrap;margin:8px 0 0}
+  @media (prefers-reduced-motion:reduce){#card{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
+    <span class="idx tl" id="i1"></span>
+    <span id="rank"></span><span id="suit"></span>
+    <span class="idx br" id="i2"></span>
+  </div>
+  <div id="num" aria-live="polite"></div>
+  <div class="btns">
+    <button id="bCard">New card</button>
+    <button id="bNum">New number</button>
+  </div>
+</div>
+<div id="corner" aria-hidden="true"></div>
+
+<div id="console" hidden>
+  <div class="hd"><b>Console</b><span class="sp"></span><span class="bid" id="build"></span><button id="cDone">To deck</button></div>
+
+  <div class="sec">
+    <h3>Stack</h3>
+    <label class="f">Order
+      <select id="stack">
+        <option value="mnemonica">Mnemonica</option>
+        <option value="aronson">Aronson</option>
+        <option value="stebbins">Si Stebbins</option>
+        <option value="newdeck">New deck order</option>
+        <option value="custom">Custom…</option>
+      </select>
+    </label>
+    <div id="customWrap" hidden>
+      <textarea id="customTxt" spellcheck="false" placeholder="52 cards, space or line separated: AS 2H ..."></textarea>
+      <div class="row"><button id="customLoad">Load stack</button></div>
+    </div>
+    <div class="note" id="stackNote"></div>
+  </div>
+
+  <div class="sec">
+    <h3>Anchor</h3>
+    <label class="f">I can see the
+      <select id="anchorMode"><option value="top">top card</option><option value="bottom">bottom card</option></select>
+    </label>
+    <div class="row">
+      <input type="text" id="anchorIn" placeholder="8S" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="anchorSet">Set</button>
+      <button id="gridToggle">Grid</button>
+    </div>
+    <div id="grid" hidden></div>
+    <div class="note" id="anchorState"></div>
+  </div>
+
+  <div class="sec">
+    <h3>Force</h3>
+    <label class="f">Clicks to force <input type="number" id="clicks" min="0" max="30" step="1" value="3"></label>
+    <label class="f">Vary by ± <input type="number" id="window" min="0" max="6" step="1" value="0"></label>
+    <label class="f">Stays free
+      <select id="policy"><option value="auto">either (their last)</option><option value="card">always the card</option><option value="number">always the number</option></select>
+    </label>
+    <div class="row"><button id="reset">Reset performance</button></div>
+  </div>
+
+  <div class="sec">
+    <h3>Live</h3>
+    <div id="live"></div>
+    <div class="row"><button id="test">Run self-test</button></div>
+    <pre id="testOut"></pre>
+  </div>
+  <div class="note">Shortcut: four quick taps in the top-left corner opens this screen. Add to Home Screen for a clean full-screen page.</div>
+</div>
+
+<script>
+const BUILD='v1.0.0';
+//__ENGINE_START__
+const RANKS='A23456789TJQK', SUITS='CDHS';
+const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
+
+function parseCard(s){
+  if(typeof s!=='string') return null;
+  const x=s.toUpperCase().replace(/10/g,'T')
+    .replace(/♣/g,'C').replace(/♦/g,'D').replace(/♥/g,'H').replace(/♠/g,'S')
+    .replace(/[^0-9A-Z]/g,'');
+  const m=x.match(/^([2-9TJQKA])([CDHS])$/);
+  return m? m[1]+m[2] : null;
+}
+function fullDeck(){const d=[];for(const s of SUITS)for(const r of RANKS)d.push(r+s);return d;}
+function rankLabel(c){return c[0]==='T'?'10':c[0];}
+function cardLabel(c){return rankLabel(c)+GLYPH[c[1]];}
+
+const STACKS={
+  mnemonica:'4C 2H 7D 3C 4H 6D AS 5H 9S 2S QH 3D QC 8H 6S 5S 9H KC 2D JH 3S 8S 6H TC 5D KD 2C 3H 8D 5C KS JD 8C TS KH JC 7S TH AD 4S 7H 4D AC 9C JS QD 7C QS TD 6C AH 9D'.split(' '),
+  aronson:'JS KC 5C 2H 9S AS 3H 6C 8D AC TS 5H 2D KD 7D 8C 3S AD 7S 5S QD AH 8S 3D 7H QH 5D 7C 4H KH 4D TD JC JH TC JD 4S TH 6H 3C 2S 9H KS 6S 4C 8H 9C QS 6D QC 2C 9D'.split(' '),
+  stebbins:(function(){const a=[];for(let i=0;i<52;i++)a.push(RANKS[(3*i)%13]+'CHSD'[i%4]);return a;})(),
+  newdeck:(function(){const a=[];for(const s of ['H','C'])for(const r of RANKS)a.push(r+s);
+           for(const s of ['D','S'])for(let i=12;i>=0;i--)a.push(RANKS[i]+s);return a;})()
+};
+function validStack(a){
+  if(!Array.isArray(a)||a.length!==52||new Set(a).size!==52) return false;
+  const d=fullDeck(); return a.every(c=>d.indexOf(c)>=0);
+}
+// order[0] is the physical top card; position of a card = order.indexOf(c)+1
+function buildOrder(stack,anchor,mode){
+  const pos={}; stack.forEach((c,i)=>pos[c]=i+1);
+  const top = mode==='bottom' ? stack[pos[anchor]%52] : anchor;
+  const order=[]; for(let i=0;i<52;i++) order.push(stack[(pos[top]-1+i)%52]);
+  return {top,order};
+}
+function drawTarget(N,W){return N+Math.floor(Math.random()*(W+1));}
+function randOther(arr,bad){let c;do{c=arr[Math.floor(Math.random()*arr.length)];}while(c===bad);return c;}
+function randOtherInt(max,bad){let n;do{n=1+Math.floor(Math.random()*max);}while(n===bad);return n;}
+function positionOf(st,c){return st.order? st.order.indexOf(c)+1 : 0;}
+
+function newPerf(st,fixedFree){
+  const deck=fullDeck();
+  for(let i=0;i<50;i++){
+    st.card=deck[Math.floor(Math.random()*52)];
+    st.number=1+Math.floor(Math.random()*52);
+    st.free=fixedFree||null;
+    st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
+    if(st.number!==positionOf(st,st.card)) return;
+  }
+}
+// one spectator press. v = 'card' | 'number'. returns true only if this press landed.
+function press(st,v){
+  if(st.free===null||st.free===v){            // free: they change it, nothing is counted
+    st.free=v; st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
+    if(v==='card') st.card=randOther(fullDeck(),st.order[st.number-1]);
+    else st.number=randOtherInt(52,positionOf(st,st.card));
+    return false;
+  }
+  st.count++;
+  if(st.count>=st.target&&!st.justLanded){    // forced: this press is the landing
+    if(v==='number') st.number=positionOf(st,st.card); else st.card=st.order[st.number-1];
+    st.count=0; st.target=drawTarget(st.N,st.W); st.landed=true; st.justLanded=true;
+    return true;
+  }
+  st.justLanded=false;                        // never land twice in a row: the value must visibly move
+  if(v==='number') st.number=randOtherInt(52,positionOf(st,st.card));
+  else st.card=randOther(fullDeck(),st.order[st.number-1]);
+  st.landed=false;
+  return false;
+}
+// tapping the card itself moves both values; nothing is counted, the cycle re-arms
+function pressBoth(st){
+  st.card=randOther(fullDeck(),st.order[st.number-1]);
+  st.number=randOtherInt(52,positionOf(st,st.card));
+  st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
+  return false;
+}
+//__ENGINE_END__
+
+/* ---------- state ---------- */
+const KEY='deals-app-v1';
+const st={stackName:'mnemonica',custom:[],anchor:null,mode:'top',anchorCard:null,
+          N:3,W:0,policy:'auto',card:null,number:null,free:null,count:0,target:0,
+          order:null,top:null,landed:false};
+let armed=false, pending=null;
+
+function stackArr(){
+  if(st.stackName==='custom') return st.custom;
+  return STACKS[st.stackName]||[];
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify({stackName:st.stackName,custom:st.custom,anchorCard:st.anchorCard,
+    mode:st.mode,N:st.N,W:st.W,policy:st.policy,card:st.card,number:st.number,free:st.free,count:st.count,target:st.target}));}catch(e){}
+}
+function load(){
+  try{
+    const o=JSON.parse(localStorage.getItem(KEY)||'{}');
+    for(const k of Object.keys(o)) if(k in st) st[k]=o[k];
+  }catch(e){}
+  if(!validStack(stackArr())) st.stackName='mnemonica';
+}
+
+/* ---------- elements ---------- */
+const $=id=>document.getElementById(id);
+const elCard=$('card'), elRank=$('rank'), elSuit=$('suit'), elNum=$('num');
+const elConsole=$('console'), elLive=$('live'), elAnchorState=$('anchorState');
+
+/* ---------- stage ---------- */
+function renderStage(){
+  if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
+  elRank.textContent=rankLabel(st.card);
+  elRank.classList.toggle('ten',st.card[0]==='T');
+  elSuit.textContent=GLYPH[st.card[1]];
+  const idx=rankLabel(st.card)+'<small>'+GLYPH[st.card[1]]+'</small>';
+  $('i1').innerHTML=idx; $('i2').innerHTML=idx;
+  elCard.classList.toggle('red',!!REDSUIT[st.card[1]]);
+  elNum.textContent=st.number;
+  renderLive();
+}
+const lockV={card:0,number:0,both:0};
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
+function doPress(v){
+  const now=Date.now();
+  if(now-lockV[v]<220) return;            // swallow a laggy double tap on the same control only
+  lockV[v]=now;
+  if(!st.order){ return; }
+  const landed=press(st,v);
+  save(); renderStage();
+  buzz(landed?[45,60,45]:12);
+}
+elCard.addEventListener('click',doBoth);   // card tap = both values move
+elCard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doBoth();}});
+function doBoth(){
+  if(!st.order) return;
+  const now=Date.now(); if(now-lockV.both<220) return; lockV.both=now;
+  pressBoth(st); save(); renderStage(); buzz(12);
+}
+$('bCard').addEventListener('click',e=>{e.stopPropagation();doPress('card');});
+$('bNum').addEventListener('click',()=>doPress('number'));
+
+/* ---------- console live ---------- */
+function renderLive(){
+  if(!elLive) return;
+  if(!st.order){ elLive.innerHTML='<span class="big">NOT ARMED</span>Set the anchor card you can see, then Accept.'; return; }
+  if(st.landed) elLive.innerHTML='<span class="big">LANDED → '+cardLabel(st.card)+' at '+st.number+'</span>'+
+    'free: '+st.free+' · next landing in '+Math.max(0,st.target-st.count);
+  else elLive.innerHTML='<b>free: '+(st.free||'—')+'</b> · landing in '+Math.max(0,st.target-st.count)+' press'+
+    ((st.target-st.count)===1?'':'es')+'<br>'+
+    'card '+cardLabel(st.card)+' lives at <b>'+positionOf(st,st.card)+'</b> · number <b>'+st.number+
+    '</b> is '+cardLabel(st.order[st.number-1])+'<br>top of deck: '+cardLabel(st.top);
+}
+
+/* ---------- anchor ---------- */
+function setAnchor(card){
+  pending=card; armed=false; st.anchorCard=card; st.landed=false;
+  save(); renderAnchor();
+}
+function acceptAnchor(){
+  if(!pending) return;
+  st.anchor=pending;
+  const built=buildOrder(stackArr(),st.anchor,st.mode);
+  st.order=built.order; st.top=built.top;
+  armed=true; pending=null;
+  newPerf(st, st.policy==='auto'?null:st.policy);
+  save(); renderAnchor(); renderStage();
+  $('cDone').disabled=false;
+}
+function clearArm(){
+  armed=false; st.order=null; st.top=null; $('cDone').disabled=true;
+}
+function renderAnchor(){
+  const arr=stackArr();
+  const where=st.mode==='top'?'on top of the deck':'on the bottom of the deck';
+  if(pending){
+    const prev=buildOrder(arr,pending,st.mode);
+    elAnchorState.className='note';
+    elAnchorState.innerHTML='According to '+stackLabel()+', the '+cardLabel(pending)+' is '+where+
+      ' → top card '+cardLabel(prev.top)+'. <button id="acc" style="padding:6px 12px;font-size:13px">Accept</button>';
+    $('acc').onclick=acceptAnchor;
+  } else if(armed){
+    elAnchorState.className='note ok';
+    elAnchorState.textContent='Armed: '+cardLabel(st.anchor)+' '+where+'. Top card '+cardLabel(st.top)+'.';
+  } else {
+    elAnchorState.className='note warn';
+    elAnchorState.textContent='Not armed. Enter the card you can actually see (a marked card read face-down, or one glimpsed in a spread).';
+  }
+  $('cDone').disabled=!armed;
+}
+function stackLabel(){
+  return st.stackName==='custom'?'your custom stack':st.stackName.charAt(0).toUpperCase()+st.stackName.slice(1);
+}
+
+/* ---------- grid ---------- */
+function buildGrid(){
+  const g=$('grid'); g.innerHTML='';
+  const order=['S','H','D','C'];
+  for(const s of order){
+    const lab=document.createElement('div');
+    lab.className='glab'+(REDSUIT[s]?' red':''); lab.textContent=GLYPH[s];
+    g.appendChild(lab);
+  for(const r of RANKS){
+    const b=document.createElement('button');
+    b.textContent=r==='T'?'10':r;
+    if(REDSUIT[s]) b.className='red';
+    b.onclick=()=>{ $('anchorIn').value=r+s; setAnchor(r+s); };
+    g.appendChild(b);
+  }}
+}
+
+/* ---------- console wiring ---------- */
+$('build').textContent=BUILD;
+$('cDone').onclick=()=>{ if(!armed) return; elConsole.hidden=true; acquireWake(); };
+$('gridToggle').onclick=()=>{ $('grid').hidden=!$('grid').hidden; };
+$('anchorSet').onclick=()=>{
+  const c=parseCard($('anchorIn').value);
+  if(!c){ elAnchorState.className='note bad'; elAnchorState.textContent='That is not a card. Try 8S, 8♠ or 10H.'; return; }
+  $('anchorIn').value=c; setAnchor(c);
+};
+$('anchorMode').onchange=()=>{ st.mode=$('anchorMode').value; clearArm(); pending=null; save(); renderAnchor(); };
+$('stack').onchange=()=>{
+  st.stackName=$('stack').value;
+  $('customWrap').hidden=st.stackName!=='custom';
+  clearArm(); pending=null; save(); renderAnchor(); renderStackNote();
+};
+$('customLoad').onclick=()=>{
+  const raw=$('customTxt').value.toUpperCase().replace(/[♣♦♥♠]/g,c=>({'♣':'C','♦':'D','♥':'H','♠':'S'}[c]))
+      .replace(/10/g,'T').split(/[^0-9A-Z]+/).filter(Boolean);
+  const arr=raw.map(parseCard);
+  if(arr.some(c=>!c)||!validStack(arr)){
+    const dups=arr.filter((c,i)=>arr.indexOf(c)!==i);
+    $('stackNote').className='note bad';
+    $('stackNote').textContent='Rejected: '+(arr.length!==52?arr.length+' entries (need 52)':'duplicate or invalid cards'+
+      (dups.length?' — '+[...new Set(dups)].join(', '):''))+'. Stack unchanged.';
+    return;
+  }
+  st.custom=arr; st.stackName='custom'; save(); clearArm(); pending=null; renderAnchor();
+  $('stackNote').className='note ok';
+  $('stackNote').textContent='Custom stack loaded — 52 unique cards. Checksum: '+arr.slice(0,4).join(' ')+' … '+arr.slice(-2).join(' ');
+};
+$('clicks').oninput=()=>{ const v=Math.max(0,Math.min(30,+$('clicks').value||0)); st.N=v; $('clicks').value=v;
+  st.count=0; st.target=drawTarget(st.N,st.W); save(); renderLive(); };
+$('window').oninput=()=>{ const v=Math.max(0,Math.min(6,+$('window').value||0)); st.W=v; $('window').value=v;
+  st.count=0; st.target=drawTarget(st.N,st.W); save(); renderLive(); };
+$('policy').onchange=()=>{ st.policy=$('policy').value; save(); };
+$('reset').onclick=()=>{ newPerf(st, st.policy==='auto'?null:st.policy); save(); renderStage(); };
+
+function renderStackNote(){
+  const arr=stackArr();
+  $('stackNote').className=validStack(arr)?'note':'note bad';
+  $('stackNote').textContent=validStack(arr)
+    ? stackLabel()+': '+arr.length+' cards, valid. Starts '+arr.slice(0,3).map(cardLabel).join(' ')+' … ends '+cardLabel(arr[51])
+    : 'This stack is not 52 unique cards — it cannot be used.';
+}
+
+/* ---------- console open gesture ---------- */
+let taps=[];
+$('corner').addEventListener('pointerdown',()=>{
+  const now=Date.now(); taps=taps.filter(t=>now-t<1400); taps.push(now);
+  if(taps.length>=4){ taps=[]; openConsole(); }
+});
+function openConsole(){
+  elConsole.hidden=false; pending=null;
+  $('stack').value=st.stackName; $('customWrap').hidden=st.stackName!=='custom';
+  $('anchorMode').value=st.mode; $('clicks').value=st.N; $('window').value=st.W; $('policy').value=st.policy;
+  $('anchorIn').value=st.anchorCard||'';
+  renderStackNote(); renderAnchor(); renderLive();
+}
+if(location.search.indexOf('console')>=0) setTimeout(openConsole,60);
+
+/* ---------- wake lock ---------- */
+let wl=null;
+async function acquireWake(){
+  try{ if('wakeLock' in navigator && !wl){ wl=await navigator.wakeLock.request('screen');
+       wl.addEventListener('release',()=>{wl=null;}); } }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && elConsole.hidden) acquireWake(); });
+
+/* ---------- self-test ---------- */
+$('test').onclick=()=>{ $('testOut').textContent=selfTest(); };
+
+function selfTest(){
+  const out=[]; let fails=[];
+  const names=['mnemonica','aronson','stebbins','newdeck'];
+  const deck=fullDeck();
+  for(const n of names){
+    if(!validStack(STACKS[n])) fails.push(n+': not 52 unique cards');
+    else out.push(n+': 52 unique cards, ok');
+  }
+  // order derivation on every anchor card, both modes
+  let checked=0;
+  for(const n of names){
+    for(const mode of ['top','bottom']){
+      for(const anchor of STACKS[n]){
+        const b=buildOrder(STACKS[n],anchor,mode);
+        checked++;
+        if(b.order.length!==52) fails.push(n+'/'+mode+'/'+anchor+': bad order length');
+        if(new Set(b.order).size!==52) fails.push(n+'/'+mode+'/'+anchor+': order not a permutation');
+        if(mode==='top'&&b.order[0]!==anchor) fails.push(n+'/top/'+anchor+': anchor not on top');
+        if(mode==='bottom'){
+          const pos={}; STACKS[n].forEach((c,i)=>pos[c]=i+1);
+          if(STACKS[n][pos[anchor]%52]!==b.top) fails.push(n+'/bottom/'+anchor+': wrong top card');
+        }
+      }
+    }
+  }
+  out.push('order derivation: '+checked+' anchor/mode/stack combinations checked');
+  // press simulation
+  let runs=0,presses=0,landings=0;
+  for(const n of names){
+    for(let r=0;r<150;r++){
+      const anchor=STACKS[n][Math.floor(Math.random()*52)];
+      const b=buildOrder(STACKS[n],anchor,150%2?'top':'bottom');
+      const s={card:null,number:null,free:null,count:0,target:0,N:1+Math.floor(Math.random()*6),
+               W:Math.floor(Math.random()*3),order:b.order,top:b.top,landed:false};
+      newPerf(s,null); runs++;
+      for(let i=0;i<70;i++){
+        const v=Math.random()<0.5?'card':'number';
+        const landed=press(s,v);
+        presses++;
+        const consistent=(s.number===positionOf(s,s.card));
+        if(landed!==consistent) fails.push(n+': press '+(i+1)+' landed='+landed+' consistent='+consistent);
+        if(landed){
+          landings++;
+          if(s.number!==positionOf(s,s.card)) fails.push(n+': landed but inconsistent');
+        }
+      }
+    }
+  }
+  out.push('press simulation: '+runs+' performances, '+presses+' presses, '+landings+' landings');
+  // N=0 lands on the very next counted press
+  for(const n of names){
+    const b=buildOrder(STACKS[n],STACKS[n][0],'top');
+    const s={card:null,number:null,free:null,count:0,target:0,N:0,W:0,order:b.order,top:b.top,landed:false};
+    newPerf(s,null);
+    press(s,'card');                      // free press, sets the free variable
+    const hit=press(s,'number');           // first counted press must land
+    if(!hit) fails.push(n+': N=0 did not land on the next press');
+  }
+  out.push('N=0 lands on the next counted press: checked');
+  return (fails.length?'FAIL\n'+fails.slice(0,8).join('\n')+'\n':'PASS\n')+out.map(l=>'  '+l).join('\n');
+}
+
+/* ---------- boot ---------- */
+load();
+buildGrid();
+$('stack').value=st.stackName; $('customWrap').hidden=st.stackName!=='custom';
+$('anchorMode').value=st.mode; $('clicks').value=st.N; $('window').value=st.W; $('policy').value=st.policy;
+$('anchorIn').value=st.anchorCard||'';
+$('build').textContent=BUILD;
+renderStackNote();
+clearArm();
+pending=st.anchorCard||null;
+renderAnchor();
+if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
+renderStage();
+acquireWake();
+if(!armed){ elConsole.hidden=false; }
+</script>
+</body>
+</html>

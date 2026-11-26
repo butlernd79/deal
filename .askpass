@@ -1,0 +1,2 @@
+#!/bin/sh
+cat "/Users/nigel/.hermes/cache/scratch/.ghtok"

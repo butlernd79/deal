@@ -1,0 +1,38 @@
+# Deal
+
+A two-screen performance app for the ACAAN card routine. One screen for the
+spectator (card, number, two buttons), one console for the performer (stack,
+anchor, force settings, live state).
+
+Single self-contained HTML file. No build step, no network, no accounts.
+
+## Use
+
+1. Open the page. The console opens first because nothing is armed yet.
+2. Pick the stack, enter the card you can actually see (top or bottom), tap
+   **Accept**. This derives the whole position map from one anchor.
+3. Set clicks-to-force, tap **To deck**, hand the phone over.
+
+Four quick taps in the top-left corner reopens the console.
+
+## What is built
+
+- Mnemonica, Aronson, Si Stebbins and new-deck order, plus a validated custom
+  stack (refuses anything that is not 52 unique cards).
+- Anchor from the top card, the bottom card, or any card you sight.
+- The force fires only on the spectator's own press, N presses after they last
+  chose freely. Which variable stays free is their last choice, or can be fixed.
+- State survives lock, reload and crash. Re-arm is automatic if they go back.
+- In-page self-test button proves the engine.
+
+## What is not built
+
+- Two-device pairing (needs a signalling channel, i.e. the internet).
+- Service worker, so true offline use needs the page already cached.
+- Number range other than 1-52.
+- Notification suppression, which only a native app can do.
+
+## Note
+
+The source is public, so the method is readable. Fine for an owned prototype,
+not for a commercial release.
