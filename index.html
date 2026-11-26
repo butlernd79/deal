@@ -147,7 +147,7 @@
 </div>
 
 <script>
-const BUILD='v1.3.0';
+const BUILD='v1.4.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -507,6 +507,24 @@ if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
 renderStage();
 acquireWake();
 elConsole.hidden=true;   // settings never appear unless you ask for them
+
+/* ---------- import a stack from the URL fragment: #s=AS,3S,7D,... ---------- */
+/* the fragment is never sent to the server, so a stack imported this way is not
+   published anywhere and does not sit in the address bar afterwards            */
+(function(){
+  const m=location.hash.match(/[#&]s=([^&]+)/);
+  if(!m) return;
+  let txt; try{ txt=decodeURIComponent(m[1]); }catch(e){ txt=m[1]; }
+  const arr=txt.split(/[,;\s]+/).filter(Boolean).map(parseCard);
+  if(!validStack(arr)){ return; }
+  st.custom=arr; st.stackName='custom'; save();
+  history.replaceState(null,'',location.pathname+location.search);
+  $('stack').value='custom'; $('customWrap').hidden=false;
+  $('stackNote').className='note ok';
+  $('stackNote').textContent='Imported — 52 unique cards. Top of the face-down deck: '+
+    cardLabel(arr[0])+', bottom: '+cardLabel(arr[51])+'.';
+  elConsole.hidden=false;   // an import is a setup act: show the result, then To deck
+})();
 </script>
 </body>
 </html>

@@ -17,6 +17,10 @@ Four quick taps in the top-left corner reopens the console.
 
 ## What is built
 
+- Any stack can be imported from a link, no typing: append `#s=AS,3S,7D,…` to
+  the URL. The fragment is never sent to the server, so the order is not
+  published; it is written to local storage and the fragment is then cleared
+  from the address bar.
 - Mnemonica, Aronson, Si Stebbins and new-deck order, plus a validated custom
   stack. Paste a book's table straight in: position numbers, newlines, `8S`,
   `8♠`, `10H` all parse. Anything that is not 52 unique cards is rejected.
