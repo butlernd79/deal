@@ -1,8 +1,8 @@
 # Deal
 
 A two-screen performance app for the ACAAN card routine. One screen for the
-spectator (card, number, two buttons), one console for the performer (stack,
-anchor, force settings, live state).
+spectator (card, number, two buttons; the card itself is the card control),
+one console for the performer (stack, anchor, force settings, live state).
 
 Single self-contained HTML file. No build step, no network, no accounts.
 

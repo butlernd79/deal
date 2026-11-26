@@ -78,7 +78,7 @@
 <body>
 <div id="warn" hidden></div>
 <div id="stage">
-  <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
+  <div id="card" role="button" tabindex="0" aria-label="Change the card">
     <span class="idx tl" id="i1"></span>
     <span id="rank"></span><span id="suit"></span>
     <span class="idx br" id="i2"></span>
@@ -147,7 +147,7 @@
 </div>
 
 <script>
-const BUILD='v1.0.0';
+const BUILD='v1.3.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -217,13 +217,6 @@ function press(st,v){
   st.landed=false;
   return false;
 }
-// tapping the card itself moves both values; nothing is counted, the cycle re-arms
-function pressBoth(st){
-  st.card=randOther(fullDeck(),st.order[st.number-1]);
-  st.number=randOtherInt(52,positionOf(st,st.card));
-  st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
-  return false;
-}
 //__ENGINE_END__
 
 /* ---------- state ---------- */
@@ -267,7 +260,7 @@ function renderStage(){
   elNum.textContent=st.number;
   renderWarn(); renderLive();
 }
-const lockV={card:0,number:0,both:0};
+const lockV={card:0,number:0};
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
 function doPress(v){
   const now=Date.now();
@@ -282,13 +275,8 @@ function doPress(v){
   save(); renderStage();
   buzz(landed?[45,60,45]:12);
 }
-elCard.addEventListener('click',doBoth);   // card tap = both values move
-elCard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doBoth();}});
-function doBoth(){
-  if(!st.order) return;
-  const now=Date.now(); if(now-lockV.both<220) return; lockV.both=now;
-  pressBoth(st); save(); renderStage(); buzz(12);
-}
+elCard.addEventListener('click',()=>doPress('card'));   // the big target is the card control
+elCard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doPress('card');}});
 $('bCard').addEventListener('click',e=>{e.stopPropagation();doPress('card');});
 $('bNum').addEventListener('click',()=>doPress('number'));
 
