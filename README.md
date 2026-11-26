@@ -18,7 +18,8 @@ Four quick taps in the top-left corner reopens the console.
 ## What is built
 
 - Mnemonica, Aronson, Si Stebbins and new-deck order, plus a validated custom
-  stack (refuses anything that is not 52 unique cards).
+  stack. Paste a book's table straight in: position numbers, newlines, `8S`,
+  `8♠`, `10H` all parse. Anything that is not 52 unique cards is rejected.
 - Anchor from the top card, the bottom card, or any card you sight.
 - The force fires only on the spectator's own press, N presses after they last
   chose freely. Which variable stays free is their last choice, or can be fixed.

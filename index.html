@@ -369,7 +369,9 @@ $('stack').onchange=()=>{
 };
 $('customLoad').onclick=()=>{
   const raw=$('customTxt').value.toUpperCase().replace(/[♣♦♥♠]/g,c=>({'♣':'C','♦':'D','♥':'H','♠':'S'}[c]))
-      .replace(/10/g,'T').split(/[^0-9A-Z]+/).filter(Boolean);
+      .split(/[^0-9A-Z]+/).filter(Boolean)
+      .filter(t=>!/^[0-9]+$/.test(t))     // drop bare position numbers from a pasted table
+      .map(t=>t.replace(/^10/,'T'));      // "10S" -> "TS"
   const arr=raw.map(parseCard);
   if(arr.some(c=>!c)||!validStack(arr)){
     const dups=arr.filter((c,i)=>arr.indexOf(c)!==i);
