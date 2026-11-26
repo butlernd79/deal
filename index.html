@@ -35,6 +35,8 @@
   button:active{background:#243029}
   button:disabled{opacity:.4}
   #corner{position:fixed;top:0;left:0;width:64px;height:64px;z-index:5}
+  #warn{position:fixed;top:calc(env(safe-area-inset-top));left:0;right:0;height:3px;background:#e8b24a;z-index:6}
+  #warn[hidden]{display:none}
   /* console */
   #console{position:fixed;inset:0;z-index:20;background:#0b0f0d;overflow-y:auto;
            -webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
@@ -74,6 +76,7 @@
 </style>
 </head>
 <body>
+<div id="warn" hidden></div>
 <div id="stage">
   <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
     <span class="idx tl" id="i1"></span>
@@ -104,7 +107,8 @@
     </label>
     <div id="customWrap" hidden>
       <textarea id="customTxt" spellcheck="false" placeholder="52 cards, space or line separated: AS 2H ..."></textarea>
-      <div class="row"><button id="customLoad">Load stack</button></div>
+      <div class="row"><button id="customLoad">Load stack</button><button id="customFlip">Reverse</button></div>
+      <div class="note">First entry = the <b>top</b> card of the face-down deck (the one you deal first), last entry = the bottom card. If your source reads the other way round, load it then tap Reverse.</div>
     </div>
     <div class="note" id="stackNote"></div>
   </div>
@@ -251,6 +255,7 @@ const elCard=$('card'), elRank=$('rank'), elSuit=$('suit'), elNum=$('num');
 const elConsole=$('console'), elLive=$('live'), elAnchorState=$('anchorState');
 
 /* ---------- stage ---------- */
+function renderWarn(){ $('warn').hidden=armed; }
 function renderStage(){
   if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
   elRank.textContent=rankLabel(st.card);
@@ -260,7 +265,7 @@ function renderStage(){
   $('i1').innerHTML=idx; $('i2').innerHTML=idx;
   elCard.classList.toggle('red',!!REDSUIT[st.card[1]]);
   elNum.textContent=st.number;
-  renderLive();
+  renderWarn(); renderLive();
 }
 const lockV={card:0,number:0,both:0};
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
@@ -268,7 +273,11 @@ function doPress(v){
   const now=Date.now();
   if(now-lockV[v]<220) return;            // swallow a laggy double tap on the same control only
   lockV[v]=now;
-  if(!st.order){ return; }
+  if(!st.order){                              // not armed yet: values still move, nothing forces
+    if(v==='card') st.card=randOther(fullDeck(),null);
+    else st.number=1+Math.floor(Math.random()*52);
+    save(); renderStage(); buzz(12); return;
+  }
   const landed=press(st,v);
   save(); renderStage();
   buzz(landed?[45,60,45]:12);
@@ -381,9 +390,17 @@ $('customLoad').onclick=()=>{
     return;
   }
   st.custom=arr; st.stackName='custom'; save(); clearArm(); pending=null; renderAnchor();
-  $('stackNote').className='note ok';
-  $('stackNote').textContent='Custom stack loaded — 52 unique cards. Checksum: '+arr.slice(0,4).join(' ')+' … '+arr.slice(-2).join(' ');
+  customNote();
 };
+$('customFlip').onclick=()=>{
+  if(!validStack(st.custom)){ $('stackNote').className='note bad'; $('stackNote').textContent='Load a stack first.'; return; }
+  st.custom=st.custom.slice().reverse(); clearArm(); pending=null; save(); renderAnchor(); customNote();
+};
+function customNote(){
+  $('stackNote').className='note ok';
+  $('stackNote').textContent='Loaded — 52 unique cards. Top of the face-down deck: '+cardLabel(st.custom[0])+
+    ', bottom: '+cardLabel(st.custom[51])+'.';
+}
 $('clicks').oninput=()=>{ const v=Math.max(0,Math.min(30,+$('clicks').value||0)); st.N=v; $('clicks').value=v;
   st.count=0; st.target=drawTarget(st.N,st.W); save(); renderLive(); };
 $('window').oninput=()=>{ const v=Math.max(0,Math.min(6,+$('window').value||0)); st.W=v; $('window').value=v;
@@ -501,7 +518,7 @@ renderAnchor();
 if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
 renderStage();
 acquireWake();
-if(!armed){ elConsole.hidden=false; }
+elConsole.hidden=true;   // settings never appear unless you ask for them
 </script>
 </body>
 </html>
