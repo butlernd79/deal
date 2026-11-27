@@ -9,10 +9,12 @@ Single self-contained HTML file. No build step, no network, no accounts.
 
 ## Use
 
-1. Open the page. The console opens first because nothing is armed yet.
-2. Pick the stack, enter the card you can actually see (top or bottom), tap
-   **Accept**. This derives the whole position map from one anchor.
-3. Set clicks-to-force, tap **To deck**, hand the phone over.
+Open the page and hand it over. It opens armed with Mnemonica, 4♣ on top (so 9♦
+is on the bottom) and one click to force. Nothing to set up.
+
+If the deck has been cut, or you are using another stack: four taps in the
+top-left corner, enter the card you can actually see, **Accept**, **To deck**.
+That is the only setup there is.
 
 Four quick taps in the top-left corner reopens the console.
 
