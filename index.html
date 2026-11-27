@@ -12,8 +12,21 @@
   html,body{height:100%;margin:0}
   body{background:var(--felt);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;
        overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-  #stage{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-         gap:5vh;padding:calc(5vh + env(safe-area-inset-top)) 6vw calc(5vh + env(safe-area-inset-bottom))}
+  #stage{position:fixed;inset:0;overflow-y:hidden;overscroll-behavior:contain}
+  #stage.can-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .screen{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh;
+          padding:calc(5vh + env(safe-area-inset-top)) 6vw calc(4vh + env(safe-area-inset-bottom))}
+  #quick{border-top:1px solid var(--line);background:#0c110f;padding:16px 16px calc(26px + env(safe-area-inset-bottom))}
+  #quick h4{margin:0 0 10px;font-size:11px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
+  #qlive{font:14px/1.6 ui-monospace,monospace;background:#131a17;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  #qlive b{color:#8fd6b0}
+  .seg{padding:8px 14px;font-size:14px;border-radius:9px}
+  .seg.on{background:#2c7a5b;border-color:transparent}
+  #qgrid{display:grid;grid-template-columns:20px repeat(13,1fr);gap:3px;margin:10px 0 0;align-items:center}
+  #qgrid button{padding:0;height:34px;font-size:12px;border-radius:5px;font-weight:600}
+  #qgrid button.red{color:#e06a63}
+  #qgrid .glab{font-size:14px;text-align:center;color:var(--dim)}
+  #qgrid .glab.red{color:#e06a63}
   #card{position:relative;width:min(60vw,30vh);aspect-ratio:5/7;background:#fbfbf7;border-radius:16px;
         box-shadow:0 20px 44px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;
         justify-content:center;color:#14181a;transition:transform .12s}
@@ -94,6 +107,7 @@
 <div id="warn" hidden></div>
 <div id="mini"></div>
 <div id="stage">
+ <div class="screen">
   <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
     <span class="idx tl" id="i1"></span>
     <span id="rank"></span><span id="suit"></span>
@@ -104,6 +118,17 @@
     <button id="bCard">New card</button>
     <button id="bNum">New number</button>
   </div>
+ </div>
+
+ <div id="quick">
+  <div id="qlive"></div>
+  <div class="row"><button id="qCut">I made that cut</button></div>
+  <div class="row" style="align-items:center;gap:8px;margin-top:4px">
+    <span style="font-size:13px;color:var(--dim)">the card I can see is on the</span>
+    <button id="qTop" class="seg on">top</button><button id="qBot" class="seg">bottom</button>
+  </div>
+  <div id="qgrid"></div>
+ </div>
 </div>
 <div id="corner" aria-hidden="true"></div>
 
@@ -170,7 +195,7 @@
 </div>
 
 <script>
-const BUILD='v1.9.0';
+const BUILD='v1.10.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -290,7 +315,7 @@ function load(){
 /* ---------- elements ---------- */
 const $=id=>document.getElementById(id);
 const elCard=$('card'), elRank=$('rank'), elSuit=$('suit'), elNum=$('num');
-const elConsole=$('console'), elLive=$('live'), elAnchorState=$('anchorState');
+const elConsole=$('console'), elLive=$('live'), elAnchorState=$('anchorState'), stageEl=$('stage');
 
 /* ---------- stage ---------- */
 function renderWarn(){ $('warn').hidden=armed; }
@@ -304,7 +329,7 @@ function renderStage(){
   elCard.classList.toggle('red',!!REDSUIT[st.card[1]]);
   elNum.textContent=st.number;
   $('mini').innerHTML='<span class="'+(REDSUIT[st.card[1]]?'r':'')+'">'+cardLabel(st.card)+'</span><span>'+st.number+'</span>';
-  renderWarn(); renderLive();
+  renderWarn(); renderLive(); renderQuick();
 }
 const lockV={card:0,number:0,both:0};
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
@@ -315,7 +340,7 @@ function doBoth(){
   }
   const now=Date.now();
   if(now-lockV.both<220) return;
-  lockV.both=now; pressBoth(st); save(); renderStage(); buzz(12);
+  lockV.both=now; pressBoth(st); lockQuick(); save(); renderStage(); buzz(12);
 }
 function doPress(v){
   const now=Date.now();
@@ -327,7 +352,7 @@ function doPress(v){
     save(); renderStage(); buzz(12); return;
   }
   const landed=press(st,v);
-  save(); renderStage();
+  lockQuick(); save(); renderStage();
   buzz(landed?[45,60,45]:12);
 }
 elCard.addEventListener('click',doBoth);   // card tap = both values move
@@ -336,9 +361,8 @@ $('bCard').addEventListener('click',e=>{e.stopPropagation();doPress('card');});
 $('bNum').addEventListener('click',()=>doPress('number'));
 
 /* ---------- console live ---------- */
-function renderLive(){
-  if(!elLive) return;
-  if(!st.order){ elLive.innerHTML='<span class="big">NOT ARMED</span>Set the anchor card you can see, then Accept.'; return; }
+function statusParts(){
+  if(!st.order) return null;
   const matched = st.number===positionOf(st,st.card);
   const chosen  = st.free!==null || st.pairFree;
   const ready   = chosen && !st.justLanded && (st.pairFree ? st.target<=1 : st.count+1>=st.target);
@@ -353,14 +377,29 @@ function renderLive(){
         : '<span class="dot no"></span><b>NOT YET</b> — press "'+ctl+'", '+Math.max(0,st.target-st.count)+' to go';
   const cut=cutFor(st);
   const cutLine = cut.d===0
-    ? '<br><span class="cutok">deck is already right — no cut needed</span>'
-    : '<br><span class="cut">if they will not press again: cut so <b>'+cardLabel(cut.bottom)+
-      '</b> is on the bottom ('+cut.d+' card'+(cut.d===1?'':'s')+' move)</span>';
-  if($('cutBtn')) $('cutBtn').hidden = (cut.d===0);
-  elLive.innerHTML = light+cutLine+
+    ? '<span class="cutok">deck force is live — no cut needed</span>'
+    : '<span class="cut">cut so <b>'+cardLabel(cut.bottom)+'</b> is on the bottom ('+cut.d+' to move)</span>';
+  return {matched:matched, light:light, cut:cut, cutLine:cutLine};
+}
+function renderLive(){
+  if(!elLive) return;
+  const p=statusParts();
+  if(!p){ elLive.innerHTML='<span class="big">NOT ARMED</span>Set the anchor card you can see, then Accept.'; return; }
+  if($('cutBtn')) $('cutBtn').hidden = (p.cut.d===0);
+  elLive.innerHTML = p.light+'<br>'+p.cutLine+
     '<br>free: '+(st.free||'—')+' · top: '+cardLabel(st.top)+' · bottom: '+cardLabel(st.order[51])+
     '<br>card '+cardLabel(st.card)+' lives at '+positionOf(st,st.card)+
     ' · number '+st.number+' is '+cardLabel(st.order[st.number-1]);
+}
+function renderQuick(){
+  const q=$('qlive'); if(!q) return;
+  const p=statusParts();
+  if($('qTop')) $('qTop').classList.toggle('on', st.mode==='top');
+  if($('qBot')) $('qBot').classList.toggle('on', st.mode==='bottom');
+  if(!p){ q.innerHTML='<span class="dot no"></span><b>NO ANCHOR</b> — tap the card you can see below';
+          if($('qCut')) $('qCut').hidden=true; return; }
+  if($('qCut')) $('qCut').hidden=(p.cut.d===0);
+  q.innerHTML=p.light+'<br>'+p.cutLine+'<br>top: '+cardLabel(st.top)+' · bottom: '+cardLabel(st.order[51]);
 }
 
 /* ---------- anchor ---------- */
@@ -420,20 +459,20 @@ function stackLabel(){
 }
 
 /* ---------- grid ---------- */
-function buildGrid(){
-  const g=$('grid'); g.innerHTML='';
-  const order=['S','H','D','C'];
-  for(const s of order){
+function buildGrid(el,onPick){
+  el.innerHTML='';
+  for(const s of ['S','H','D','C']){
     const lab=document.createElement('div');
     lab.className='glab'+(REDSUIT[s]?' red':''); lab.textContent=GLYPH[s];
-    g.appendChild(lab);
-  for(const r of RANKS){
-    const b=document.createElement('button');
-    b.textContent=r==='T'?'10':r;
-    if(REDSUIT[s]) b.className='red';
-    b.onclick=()=>{ $('anchorIn').value=r+s; setAnchor(r+s); };
-    g.appendChild(b);
-  }}
+    el.appendChild(lab);
+    for(const r of RANKS){
+      const b=document.createElement('button');
+      b.textContent=r==='T'?'10':r;
+      if(REDSUIT[s]) b.className='red';
+      b.onclick=()=>onPick(r+s);
+      el.appendChild(b);
+    }
+  }
 }
 
 /* ---------- console wiring ---------- */
@@ -484,13 +523,24 @@ $('clicks').oninput=()=>{ const v=Math.max(0,Math.min(30,+$('clicks').value||0))
 $('window').oninput=()=>{ const v=Math.max(0,Math.min(6,+$('window').value||0)); st.W=v; $('window').value=v;
   st.count=0; st.target=drawTarget(st.N,st.W); save(); renderLive(); };
 $('policy').onchange=()=>{ st.policy=$('policy').value; save(); };
-$('cutBtn').onclick=()=>{
+function doCut(){
   if(!st.order) return;
   const c=cutFor(st);
   if(!c.d) return;
   armKeeping(c.bottom,'bottom');
   buzz(30);
-};
+}
+$('cutBtn').onclick=doCut;
+$('qCut').onclick=doCut;
+$('qTop').onclick=()=>{ st.mode='top'; save(); clearArm(); pending=null; renderAnchor(); renderQuick(); };
+$('qBot').onclick=()=>{ st.mode='bottom'; save(); clearArm(); pending=null; renderAnchor(); renderQuick(); };
+// tap the dead strip under the buttons to allow scrolling; any press locks it again
+function lockQuick(){ stageEl.classList.remove('can-scroll'); stageEl.scrollTop=0; }
+stageEl.addEventListener('click',e=>{
+  if(e.target.closest('button')||e.target.id==='card'||e.target.closest('#quick')) return;
+  if(e.clientY>innerHeight*0.74) stageEl.classList.add('can-scroll');
+});
+stageEl.addEventListener('scroll',()=>{ if(stageEl.scrollTop<3) stageEl.classList.remove('can-scroll'); });
 $('reset').onclick=()=>{ newPerf(st, st.policy==='auto'?null:st.policy); save(); renderStage(); };
 
 function renderStackNote(){
@@ -592,7 +642,9 @@ function selfTest(){
 
 /* ---------- boot ---------- */
 load();
-buildGrid();
+buildGrid($('grid'), c=>{ $('anchorIn').value=cardLabel(c); setAnchor(c); });
+buildGrid($('qgrid'), c=>{ armKeeping(c, st.mode); });
+lockQuick();
 $('stack').value=st.stackName; $('customWrap').hidden=st.stackName!=='custom';
 $('anchorMode').value=st.mode; $('clicks').value=st.N; $('window').value=st.W; $('policy').value=st.policy;
 $('anchorIn').value=st.anchorCard? cardLabel(st.anchorCard):'';
