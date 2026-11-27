@@ -78,7 +78,7 @@
 <body>
 <div id="warn" hidden></div>
 <div id="stage">
-  <div id="card" role="button" tabindex="0" aria-label="Change the card">
+  <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
     <span class="idx tl" id="i1"></span>
     <span id="rank"></span><span id="suit"></span>
     <span class="idx br" id="i2"></span>
@@ -131,7 +131,8 @@
   <div class="sec">
     <h3>Force</h3>
     <label class="f">Clicks to force <input type="number" id="clicks" min="0" max="30" step="1" value="3"></label>
-    <label class="f">Vary by ± <input type="number" id="window" min="0" max="6" step="1" value="0"></label>
+    <label class="f">May land late by up to <input type="number" id="window" min="0" max="6" step="1" value="0"></label>
+    <div class="note">0 = always lands on exactly that press. 3 = it may land on that press or up to 3 presses later; the console tells you which.</div>
     <label class="f">Stays free
       <select id="policy"><option value="auto">either (their last)</option><option value="card">always the card</option><option value="number">always the number</option></select>
     </label>
@@ -148,7 +149,7 @@
 </div>
 
 <script>
-const BUILD='v1.5.0';
+const BUILD='v1.6.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -185,8 +186,8 @@ function buildOrder(stack,anchor,mode){
   return {top,order};
 }
 function drawTarget(N,W){return N+Math.floor(Math.random()*(W+1));}
-function randOther(arr,bad){let c;do{c=arr[Math.floor(Math.random()*arr.length)];}while(c===bad);return c;}
-function randOtherInt(max,bad){let n;do{n=1+Math.floor(Math.random()*max);}while(n===bad);return n;}
+function randOther(arr,bad){const x=[].concat(bad);let c;do{c=arr[Math.floor(Math.random()*arr.length)];}while(x.indexOf(c)>=0);return c;}
+function randOtherInt(max,bad){const x=[].concat(bad);let n;do{n=1+Math.floor(Math.random()*max);}while(x.indexOf(n)>=0);return n;}
 function positionOf(st,c){return st.order? st.order.indexOf(c)+1 : 0;}
 
 function newPerf(st,fixedFree){
@@ -203,8 +204,8 @@ function newPerf(st,fixedFree){
 function press(st,v){
   if(st.free===null||st.free===v){            // free: they change it, nothing is counted
     st.free=v; st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
-    if(v==='card') st.card=randOther(fullDeck(),st.order[st.number-1]);
-    else st.number=randOtherInt(52,positionOf(st,st.card));
+    if(v==='card') st.card=randOther(fullDeck(),[st.order[st.number-1],st.card]);
+    else st.number=randOtherInt(52,[positionOf(st,st.card),st.number]);
     return false;
   }
   st.count++;
@@ -214,9 +215,16 @@ function press(st,v){
     return true;
   }
   st.justLanded=false;                        // never land twice in a row: the value must visibly move
-  if(v==='number') st.number=randOtherInt(52,positionOf(st,st.card));
-  else st.card=randOther(fullDeck(),st.order[st.number-1]);
+  if(v==='number') st.number=randOtherInt(52,[positionOf(st,st.card),st.number]);
+  else st.card=randOther(fullDeck(),[st.order[st.number-1],st.card]);
   st.landed=false;
+  return false;
+}
+// tapping the card itself moves both values; nothing is counted, the cycle re-arms
+function pressBoth(st){
+  st.card=randOther(fullDeck(),[st.order[st.number-1],st.card]);
+  st.number=randOtherInt(52,[positionOf(st,st.card),st.number]);
+  st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
   return false;
 }
 //__ENGINE_END__
@@ -262,23 +270,32 @@ function renderStage(){
   elNum.textContent=st.number;
   renderWarn(); renderLive();
 }
-const lockV={card:0,number:0};
+const lockV={card:0,number:0,both:0};
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
+function doBoth(){
+  if(!st.order){                              // unarmed: still moves, still no force
+    st.card=randOther(fullDeck(),[st.card]); st.number=randOtherInt(52,[st.number]);
+    save(); renderStage(); buzz(12); return;
+  }
+  const now=Date.now();
+  if(now-lockV.both<220) return;
+  lockV.both=now; pressBoth(st); save(); renderStage(); buzz(12);
+}
 function doPress(v){
   const now=Date.now();
   if(now-lockV[v]<220) return;            // swallow a laggy double tap on the same control only
   lockV[v]=now;
   if(!st.order){                              // not armed yet: values still move, nothing forces
-    if(v==='card') st.card=randOther(fullDeck(),null);
-    else st.number=1+Math.floor(Math.random()*52);
+    if(v==='card') st.card=randOther(fullDeck(),[st.card]);
+    else st.number=randOtherInt(52,[st.number]);
     save(); renderStage(); buzz(12); return;
   }
   const landed=press(st,v);
   save(); renderStage();
   buzz(landed?[45,60,45]:12);
 }
-elCard.addEventListener('click',()=>doPress('card'));   // the big target is the card control
-elCard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doPress('card');}});
+elCard.addEventListener('click',doBoth);   // card tap = both values move
+elCard.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doBoth();}});
 $('bCard').addEventListener('click',e=>{e.stopPropagation();doPress('card');});
 $('bNum').addEventListener('click',()=>doPress('number'));
 
