@@ -18,8 +18,15 @@
           padding:calc(5vh + env(safe-area-inset-top)) 6vw calc(4vh + env(safe-area-inset-bottom))}
   #quick{border-top:1px solid var(--line);background:#0c110f;padding:16px 16px calc(26px + env(safe-area-inset-bottom))}
   #quick h4{margin:0 0 10px;font-size:11px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase}
-  #qlive{font:14px/1.6 ui-monospace,monospace;background:#131a17;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
-  #qlive b{color:#8fd6b0}
+  .pill{display:inline-flex;align-items:center;padding:7px 14px;border-radius:20px;
+        background:#12271d;color:#4ade80;font:700 13px/1 ui-monospace,monospace;letter-spacing:.06em}
+  .qcut{display:flex;align-items:center;gap:13px}
+  .qcard{width:48px;height:66px;background:#fbfbf7;color:#14181a;border-radius:6px;display:flex;
+         align-items:center;justify-content:center;font-weight:700;font-size:20px;letter-spacing:-.02em;
+         box-shadow:0 5px 14px rgba(0,0,0,.55)}
+  .qcard.red{color:#bd1f2a}
+  .qcap{font:13px/1.35 ui-monospace,monospace;color:var(--dim)}
+  .qcap small{color:#6f7a75;font-size:11px}
   .seg{padding:8px 14px;font-size:14px;border-radius:9px}
   .seg.on{background:#2c7a5b;border-color:transparent}
   #qgrid{display:grid;grid-template-columns:20px repeat(13,1fr);gap:3px;margin:10px 0 0;align-items:center}
@@ -121,10 +128,9 @@
  </div>
 
  <div id="quick">
-  <div id="qlive"></div>
-  <div class="row"><button id="qCut">I made that cut</button></div>
-  <div class="row" style="align-items:center;gap:8px;margin-top:4px">
-    <span style="font-size:13px;color:var(--dim)">the card I can see is on the</span>
+  <div id="qstate"></div>
+  <div class="row" style="align-items:center;gap:8px;margin-top:10px">
+    <span style="font-size:13px;color:var(--dim)">card I can see is on the</span>
     <button id="qTop" class="seg on">top</button><button id="qBot" class="seg">bottom</button>
   </div>
   <div id="qgrid"></div>
@@ -195,7 +201,7 @@
 </div>
 
 <script>
-const BUILD='v1.10.0';
+const BUILD='v1.11.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -392,14 +398,16 @@ function renderLive(){
     ' · number '+st.number+' is '+cardLabel(st.order[st.number-1]);
 }
 function renderQuick(){
-  const q=$('qlive'); if(!q) return;
+  const box=$('qstate'); if(!box) return;
+  $('qTop').classList.toggle('on', st.mode==='top');
+  $('qBot').classList.toggle('on', st.mode==='bottom');
   const p=statusParts();
-  if($('qTop')) $('qTop').classList.toggle('on', st.mode==='top');
-  if($('qBot')) $('qBot').classList.toggle('on', st.mode==='bottom');
-  if(!p){ q.innerHTML='<span class="dot no"></span><b>NO ANCHOR</b> — tap the card you can see below';
-          if($('qCut')) $('qCut').hidden=true; return; }
-  if($('qCut')) $('qCut').hidden=(p.cut.d===0);
-  q.innerHTML=p.light+'<br>'+p.cutLine+'<br>top: '+cardLabel(st.top)+' · bottom: '+cardLabel(st.order[51]);
+  if(!p){ box.innerHTML='<span class="pill" style="background:#2a2113;color:#e8b24a">pick the card below</span>'; return; }
+  if(p.matched){ box.innerHTML='<span class="pill"><span class="dot ok"></span>READY</span>'; return; }
+  const b=p.cut.bottom;
+  box.innerHTML='<div class="qcut"><div class="qcard'+(REDSUIT[b[1]]?' red':'')+'" id="qcutcard">'+
+    cardLabel(b)+'</div><span class="qcap">cut this to the bottom</span></div>';
+  $('qcutcard').onclick=doCut;      // the card you are told to cut is the button
 }
 
 /* ---------- anchor ---------- */
@@ -531,14 +539,16 @@ function doCut(){
   buzz(30);
 }
 $('cutBtn').onclick=doCut;
-$('qCut').onclick=doCut;
 $('qTop').onclick=()=>{ st.mode='top'; save(); clearArm(); pending=null; renderAnchor(); renderQuick(); };
 $('qBot').onclick=()=>{ st.mode='bottom'; save(); clearArm(); pending=null; renderAnchor(); renderQuick(); };
-// tap the dead strip under the buttons to allow scrolling; any press locks it again
+// four taps in the dead strip under the buttons unlocks the scroll; any press locks it again
 function lockQuick(){ stageEl.classList.remove('can-scroll'); stageEl.scrollTop=0; }
+let qTaps=[];
 stageEl.addEventListener('click',e=>{
   if(e.target.closest('button')||e.target.id==='card'||e.target.closest('#quick')) return;
-  if(e.clientY>innerHeight*0.74) stageEl.classList.add('can-scroll');
+  if(e.clientY<innerHeight*0.74) return;
+  const now=Date.now(); qTaps=qTaps.filter(t=>now-t<1400); qTaps.push(now);
+  if(qTaps.length>=4){ qTaps=[]; stageEl.classList.add('can-scroll'); buzz(20); }
 });
 stageEl.addEventListener('scroll',()=>{ if(stageEl.scrollTop<3) stageEl.classList.remove('can-scroll'); });
 $('reset').onclick=()=>{ newPerf(st, st.policy==='auto'?null:st.policy); save(); renderStage(); };

@@ -18,11 +18,12 @@ That is the only setup there is.
 
 Four quick taps in the top-left corner reopens the full console.
 
-Mid-routine there is a faster way: tap the empty strip under the two buttons,
-then scroll down a little. A second panel appears under the deck screen with the
-status, the card to cut to the bottom, "I made that cut", and a card grid for
-re-anchoring. It is locked again by any press on the deck, and it is invisible
-until you scroll, so the spectator never sees it by accident.
+Mid-routine there is a faster way: four quick taps in the empty strip under the
+two buttons, then scroll down a little. A small panel appears under the deck
+screen holding only two things — either a green READY pill or a mini card to cut
+to the bottom (tap it once you have cut), and a top/bottom picker with a card
+grid. It is locked again by any press on the deck, and it is invisible until you
+scroll, so the spectator never sees it by accident.
 
 ## What is built
 
