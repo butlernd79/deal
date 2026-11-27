@@ -153,7 +153,7 @@
 </div>
 
 <script>
-const BUILD='v1.7.0';
+const BUILD='v1.8.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -200,12 +200,17 @@ function newPerf(st,fixedFree){
     st.card=deck[Math.floor(Math.random()*52)];
     st.number=1+Math.floor(Math.random()*52);
     st.free=fixedFree||null;
-    st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
+    st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false; st.pairFree=false;
     if(st.number!==positionOf(st,st.card)) return;
   }
 }
 // one spectator press. v = 'card' | 'number'. returns true only if this press landed.
 function press(st,v){
+  if(st.pairFree){                            // mixing is over: whichever value they touch is the counted one,
+    st.pairFree=false;                        // and the value they leave alone is the one that stayed theirs
+    st.free = v==='card' ? 'number' : 'card';
+    st.count = 0;
+  }
   if(st.free===null||st.free===v){            // free: they change it, nothing is counted
     st.free=v; st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
     if(v==='card') st.card=randOther(fullDeck(),[st.order[st.number-1],st.card]);
@@ -226,6 +231,7 @@ function press(st,v){
 }
 // tapping the card itself moves both values; nothing is counted, the cycle re-arms
 function pressBoth(st){
+  st.pairFree=true;
   st.card=randOther(fullDeck(),[st.order[st.number-1],st.card]);
   st.number=randOtherInt(52,[positionOf(st,st.card),st.number]);
   st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
@@ -238,7 +244,7 @@ const KEY='deals-app-v1';
 const DEFAULT_ANCHOR='4C';   // Mnemonica top card; puts 9D on the bottom of the deck
 const st={stackName:'mnemonica',custom:[],anchor:null,mode:'top',anchorCard:null,
           N:1,W:0,policy:'auto',card:null,number:null,free:null,count:0,target:0,
-          order:null,top:null,landed:false};
+          order:null,top:null,landed:false,pairFree:false};
 let armed=false, pending=null;
 
 function stackArr(){
@@ -309,9 +315,10 @@ function renderLive(){
   if(!elLive) return;
   if(!st.order){ elLive.innerHTML='<span class="big">NOT ARMED</span>Set the anchor card you can see, then Accept.'; return; }
   const matched = st.number===positionOf(st,st.card);
-  const chosen  = st.free!==null;                                  // a counted press needs a free value to exist
-  const ready   = chosen && st.count+1>=st.target && !st.justLanded;
-  const ctl = st.free==='card' ? 'New number' : st.free==='number' ? 'New card' : '';
+  const chosen  = st.free!==null || st.pairFree;
+  const ready   = chosen && !st.justLanded && (st.pairFree ? st.target<=1 : st.count+1>=st.target);
+  const ctl = st.pairFree ? 'either button'
+            : st.free==='card' ? 'New number' : st.free==='number' ? 'New card' : '';
   const light = matched
     ? '<span class="dot ok"></span><b>MATCHED</b> — deal now: '+cardLabel(st.card)+' is at '+st.number
     : !chosen
