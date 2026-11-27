@@ -38,8 +38,16 @@
   #warn{position:fixed;top:calc(env(safe-area-inset-top));left:0;right:0;height:3px;background:#e8b24a;z-index:6}
   #warn[hidden]{display:none}
   /* console */
-  #console{position:fixed;inset:0;z-index:20;background:#0b0f0d;overflow-y:auto;
-           -webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom))}
+  #console{position:fixed;left:0;right:0;top:7%;bottom:0;z-index:20;background:#0b0f0d;
+           border-radius:18px 18px 0 0;box-shadow:0 -14px 44px rgba(0,0,0,.75);
+           overflow-y:auto;-webkit-overflow-scrolling:touch;
+           padding:10px 14px calc(28px + env(safe-area-inset-bottom))}
+  #console:before{content:'';display:block;width:40px;height:4px;border-radius:2px;background:#333d38;margin:0 auto 10px}
+  #mini{position:fixed;top:0;left:0;right:0;height:7%;z-index:21;display:none;align-items:center;
+        justify-content:center;gap:12px;background:var(--felt);font:600 17px ui-monospace,monospace}
+  #mini.on{display:flex}
+  #mini .r{color:#e06a63}
+  .sec.first{border-top:0;padding-top:4px}
   #console[hidden]{display:none}
   .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
   .hd b{font-size:19px;letter-spacing:.01em}
@@ -74,6 +82,9 @@
   .dot.ok{background:#4ade80;box-shadow:0 0 8px #4ade80}
   .dot.go{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
   .dot.no{background:#ef4444}
+  #live .cut{color:#e8b24a}
+  #live .cut b{color:#fff}
+  #live .cutok{color:#6fd39b}
   #live .big{display:block;font-size:16px;color:#fff}
   #testOut{font:12px/1.5 ui-monospace,monospace;color:var(--dim);white-space:pre-wrap;margin:8px 0 0}
   @media (prefers-reduced-motion:reduce){#card{transition:none}}
@@ -81,6 +92,7 @@
 </head>
 <body>
 <div id="warn" hidden></div>
+<div id="mini"></div>
 <div id="stage">
   <div id="card" role="button" tabindex="0" aria-label="Change both card and number">
     <span class="idx tl" id="i1"></span>
@@ -97,6 +109,12 @@
 
 <div id="console" hidden>
   <div class="hd"><b>Console</b><span class="sp"></span><span class="bid" id="build"></span><button id="cDone">To deck</button></div>
+
+  <div class="sec first">
+    <h3>Now</h3>
+    <div id="live"></div>
+    <div class="row"><button id="cutBtn">I made that cut</button></div>
+  </div>
 
   <div class="sec">
     <h3>Stack</h3>
@@ -144,8 +162,7 @@
   </div>
 
   <div class="sec">
-    <h3>Live</h3>
-    <div id="live"></div>
+    <h3>Tools</h3>
     <div class="row"><button id="test">Run self-test</button></div>
     <pre id="testOut"></pre>
   </div>
@@ -153,7 +170,7 @@
 </div>
 
 <script>
-const BUILD='v1.8.0';
+const BUILD='v1.9.0';
 //__ENGINE_START__
 const RANKS='A23456789TJQK', SUITS='CDHS';
 const GLYPH={C:'♣',D:'♦',H:'♥',S:'♠'}, REDSUIT={D:1,H:1};
@@ -237,6 +254,13 @@ function pressBoth(st){
   st.count=0; st.target=drawTarget(st.N,st.W); st.landed=false; st.justLanded=false;
   return false;
 }
+// the cut that would make the displayed pair consistent: move d cards from the
+// top to the bottom, which leaves `bottom` underneath and brings `top` up
+function cutFor(st){
+  const i=st.order.indexOf(st.card);
+  const d=((i-(st.number-1))%52+52)%52;
+  return {d:d, bottom:st.order[(d-1+52)%52], top:st.order[d]};
+}
 //__ENGINE_END__
 
 /* ---------- state ---------- */
@@ -279,6 +303,7 @@ function renderStage(){
   $('i1').innerHTML=idx; $('i2').innerHTML=idx;
   elCard.classList.toggle('red',!!REDSUIT[st.card[1]]);
   elNum.textContent=st.number;
+  $('mini').innerHTML='<span class="'+(REDSUIT[st.card[1]]?'r':'')+'">'+cardLabel(st.card)+'</span><span>'+st.number+'</span>';
   renderWarn(); renderLive();
 }
 const lockV={card:0,number:0,both:0};
@@ -326,7 +351,13 @@ function renderLive(){
       : ready
         ? '<span class="dot go"></span><b>READY</b> — the next press of "'+ctl+'" lands'
         : '<span class="dot no"></span><b>NOT YET</b> — press "'+ctl+'", '+Math.max(0,st.target-st.count)+' to go';
-  elLive.innerHTML = light+
+  const cut=cutFor(st);
+  const cutLine = cut.d===0
+    ? '<br><span class="cutok">deck is already right — no cut needed</span>'
+    : '<br><span class="cut">if they will not press again: cut so <b>'+cardLabel(cut.bottom)+
+      '</b> is on the bottom ('+cut.d+' card'+(cut.d===1?'':'s')+' move)</span>';
+  if($('cutBtn')) $('cutBtn').hidden = (cut.d===0);
+  elLive.innerHTML = light+cutLine+
     '<br>free: '+(st.free||'—')+' · top: '+cardLabel(st.top)+' · bottom: '+cardLabel(st.order[51])+
     '<br>card '+cardLabel(st.card)+' lives at '+positionOf(st,st.card)+
     ' · number '+st.number+' is '+cardLabel(st.order[st.number-1]);
@@ -353,6 +384,16 @@ function armIfPossible(){
 }
 function clearArm(){
   armed=false; st.order=null; st.top=null; $('cDone').disabled=true;
+}
+// re-anchor and keep the card and number showing: used after a deliberate cut
+function armKeeping(card,mode){
+  st.mode=mode; st.anchor=card; st.anchorCard=card;
+  const built=buildOrder(stackArr(),card,mode);
+  st.order=built.order; st.top=built.top;
+  armed=true; pending=null; st.count=0; st.target=drawTarget(st.N,st.W);
+  st.justLanded=true; st.pairFree=false;
+  save(); $('anchorMode').value=mode; $('anchorIn').value=cardLabel(card); $('cDone').disabled=false;
+  renderAnchor(); renderStage();
 }
 function renderAnchor(){
   const arr=stackArr();
@@ -397,7 +438,7 @@ function buildGrid(){
 
 /* ---------- console wiring ---------- */
 $('build').textContent=BUILD;
-$('cDone').onclick=()=>{ if(!armed) return; elConsole.hidden=true; acquireWake(); };
+$('cDone').onclick=()=>{ if(!armed) return; setConsole(false); acquireWake(); };
 $('gridToggle').onclick=()=>{ $('grid').hidden=!$('grid').hidden; };
 $('anchorSet').onclick=()=>{
   const c=parseCard($('anchorIn').value);
@@ -443,6 +484,13 @@ $('clicks').oninput=()=>{ const v=Math.max(0,Math.min(30,+$('clicks').value||0))
 $('window').oninput=()=>{ const v=Math.max(0,Math.min(6,+$('window').value||0)); st.W=v; $('window').value=v;
   st.count=0; st.target=drawTarget(st.N,st.W); save(); renderLive(); };
 $('policy').onchange=()=>{ st.policy=$('policy').value; save(); };
+$('cutBtn').onclick=()=>{
+  if(!st.order) return;
+  const c=cutFor(st);
+  if(!c.d) return;
+  armKeeping(c.bottom,'bottom');
+  buzz(30);
+};
 $('reset').onclick=()=>{ newPerf(st, st.policy==='auto'?null:st.policy); save(); renderStage(); };
 
 function renderStackNote(){
@@ -459,11 +507,12 @@ $('corner').addEventListener('pointerdown',()=>{
   const now=Date.now(); taps=taps.filter(t=>now-t<1400); taps.push(now);
   if(taps.length>=4){ taps=[]; openConsole(); }
 });
+function setConsole(on){ elConsole.hidden=!on; $('mini').classList.toggle('on',on); }
 function openConsole(){
-  elConsole.hidden=false; pending=null;
+  setConsole(true); pending=null;
   $('stack').value=st.stackName; $('customWrap').hidden=st.stackName!=='custom';
   $('anchorMode').value=st.mode; $('clicks').value=st.N; $('window').value=st.W; $('policy').value=st.policy;
-  $('anchorIn').value=st.anchorCard||'';
+  $('anchorIn').value=st.anchorCard? cardLabel(st.anchorCard):'';
   renderStackNote(); renderAnchor(); renderLive();
 }
 if(location.search.indexOf('console')>=0) setTimeout(openConsole,60);
@@ -546,7 +595,7 @@ load();
 buildGrid();
 $('stack').value=st.stackName; $('customWrap').hidden=st.stackName!=='custom';
 $('anchorMode').value=st.mode; $('clicks').value=st.N; $('window').value=st.W; $('policy').value=st.policy;
-$('anchorIn').value=st.anchorCard||'';
+$('anchorIn').value=st.anchorCard? cardLabel(st.anchorCard):'';
 $('build').textContent=BUILD;
 renderStackNote();
 clearArm();
@@ -557,7 +606,7 @@ armIfPossible();
 if(!st.card) newPerf(st, st.policy==='auto'?null:st.policy);
 renderStage();
 acquireWake();
-elConsole.hidden=true;   // settings never appear unless you ask for them
+setConsole(false);       // settings never appear unless you ask for them
 
 /* ---------- import a stack from the URL fragment: #s=AS,3S,7D,... ---------- */
 /* the fragment is never sent to the server, so a stack imported this way is not
@@ -574,7 +623,7 @@ elConsole.hidden=true;   // settings never appear unless you ask for them
   $('stackNote').className='note ok';
   $('stackNote').textContent='Imported — 52 unique cards. Top of the face-down deck: '+
     cardLabel(arr[0])+', bottom: '+cardLabel(arr[51])+'.';
-  elConsole.hidden=false;   // an import is a setup act: show the result, then To deck
+  setConsole(true);         // an import is a setup act: show the result, then To deck
 })();
 </script>
 </body>

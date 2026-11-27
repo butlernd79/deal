@@ -32,6 +32,10 @@ Four quick taps in the top-left corner reopens the console.
 - The force fires only on the spectator's own press, N presses after they last
   chose freely. Which variable stays free is their last choice, or can be fixed.
 - State survives lock, reload and crash. Re-arm is automatic if they go back.
+- Status light at the top of the console: waiting / ready / matched, naming the
+  exact control. If they stop on a non-match, the console names the card that
+  must be cut to the bottom to make it land, and "I made that cut" re-anchors
+  the deck to match what is now physically true.
 - In-page self-test button proves the engine.
 
 ## What is not built
